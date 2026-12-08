@@ -12,10 +12,9 @@ export function TeamChatPage() {
     [text, setText] = useState(''),
     [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
-  useEffect(
-    () => end.current?.scrollIntoView({ block: 'nearest' }),
-    [data?.entities.messages.length],
-  );
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'nearest' });
+  }, [data?.entities.messages.length]);
   if (!data) return null;
   async function send(e: React.FormEvent) {
     e.preventDefault();

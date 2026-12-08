@@ -25,6 +25,7 @@ import {
   receiveSalePayment,
 } from './services/crew-payable-service.ts';
 import { mode } from './config/environment.ts';
+import { assignExpenses } from './services/expense-assignment-service.ts';
 export function createApp(repo: Repository) {
   const app = express();
   app.disable('x-powered-by');
@@ -181,6 +182,9 @@ export function createApp(repo: Repository) {
         completeTrip(s, u, String(req.params.id), z.number().int().parse(req.body.version)),
       ),
     ),
+  );
+  app.post('/api/trips/:id/expenses', async (req, res) =>
+    res.json(await mutate(req, (s, u) => assignExpenses(s, u, String(req.params.id), req.body))),
   );
   app.put('/api/settings', async (req, res) =>
     res.json(

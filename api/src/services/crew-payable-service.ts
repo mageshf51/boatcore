@@ -7,6 +7,7 @@ import {
   paymentFor,
   saleBalance,
   outstandingAdvance,
+  advanceRevision,
 } from '../../../shared/crew-ledger.ts';
 import { money } from '../../../shared/settlement-calculator.ts';
 import { HttpError, requireWrite, assert, audit } from './service-utils.ts';
@@ -45,14 +46,26 @@ export function addAdvance(s: Snapshot, u: User, body: unknown) {
   return result;
 }
 export function saveWages(s: Snapshot, u: User, body: unknown, id?: string) {
+  // Stage the batch and all immediate payments together, including for non-SQL adapters.
+  const staged = structuredClone(s);
+  const result = saveWagesAndPayments(staged, u, body, id);
+  s.entities = staged.entities;
+  s.audit = staged.audit;
+  return result;
+}
+function saveWagesAndPayments(s: Snapshot, u: User, body: unknown, id?: string) {
   finance(s, u);
   const value = z
     .object({
       date,
       notes: note,
       version: z.number().int().optional(),
+      paymentDate: date.optional(),
+      paymentMode: z.enum(['net', 'full']).default('full'),
+      confirmExcess: z.boolean().default(false),
+      advanceRevisions: z.record(z.uuid(), z.string().max(200)).default({}),
       members: z
-        .array(z.object({ crewId: z.uuid(), amount }))
+        .array(z.object({ crewId: z.uuid(), amount, paid: z.boolean().default(false) }))
         .min(1)
         .max(100),
     })
@@ -73,6 +86,11 @@ export function saveWages(s: Snapshot, u: User, body: unknown, id?: string) {
       'Unknown or inactive crew member',
     );
     assert(new Decimal(member.amount).gt(0), 'Each wage must be positive');
+    if (member.paid && !paymentFor(s, 'wage', id || '', member.crewId)) {
+      assert(value.paymentDate, 'Choose the payment date for paid wages');
+      if (value.advanceRevisions[member.crewId] !== advanceRevision(s, member.crewId))
+        throw new HttpError(409, 'Advance changed; reload and confirm the new payment');
+    }
   }
   if (old) {
     const paid = s.entities.crewPayments.filter(
@@ -92,7 +110,7 @@ export function saveWages(s: Snapshot, u: User, body: unknown, id?: string) {
       date: value.date,
       notes: value.notes,
       members: value.members.map((m) => ({
-        ...m,
+        crewId: m.crewId,
         amount: money(m.amount),
         name: s.entities.crew.find((c) => c.id === m.crewId)!.name,
       })),
@@ -104,6 +122,22 @@ export function saveWages(s: Snapshot, u: User, body: unknown, id?: string) {
   if (old) s.entities.wages = s.entities.wages.map((w) => (w.id === id ? result : w));
   else s.entities.wages.push(result);
   audit(s, u, old ? 'update' : 'create', 'wages', old || null, result);
+  for (const member of value.members.filter((m) => m.paid)) {
+    if (paymentFor(s, 'wage', result.id, member.crewId)) continue;
+    const row = crewLedger(s).pending.find(
+      (r) => r.sourceType === 'wage' && r.sourceId === result.id && r.crewId === member.crewId,
+    )!;
+    payCrew(s, u, {
+      sourceType: 'wage',
+      sourceId: result.id,
+      crewId: member.crewId,
+      revision: row.revision,
+      date: value.paymentDate,
+      mode: value.paymentMode,
+      confirmExcess: value.confirmExcess,
+      notes: value.notes,
+    });
+  }
   return result;
 }
 export function payCrew(s: Snapshot, u: User, body: unknown) {
@@ -132,7 +166,6 @@ export function payCrew(s: Snapshot, u: User, body: unknown) {
   assert(row.ready, 'Complete the trip settlement before paying its final shares');
   if (row.revision !== value.revision)
     throw new HttpError(409, 'Salary or advance changed; reload and confirm the new balance');
-  assert(row.isFirst, "Settle this crew member's earlier pending salary first");
   assert(value.date >= row.date, 'Payment cannot precede salary date');
   assert(
     s.entities.advances.filter((a) => a.crewId === value.crewId).every((a) => a.date <= value.date),
@@ -142,10 +175,6 @@ export function payCrew(s: Snapshot, u: User, body: unknown) {
   assert(
     !excess || value.confirmExcess,
     'Advance exceeds salary; explicit confirmation is required',
-  );
-  assert(
-    value.mode !== 'full' || excess,
-    'Full salary override is only for an advance exceeding salary',
   );
   const applied = value.mode === 'full' ? '0.00' : row.appliedAdvance;
   const cash = money(new Decimal(row.salary).minus(applied));

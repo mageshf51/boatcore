@@ -8,6 +8,7 @@ const date = z.iso.date();
 const id = z.uuid();
 const attachment = z.uuid().nullable().optional();
 export const schemas = {
+  boats: z.object({ name: text, active: z.boolean().default(true) }),
   crew: z.object({
     name: text,
     serial: z.number().int().positive(),
@@ -17,6 +18,7 @@ export const schemas = {
   products: z.object({ name: text, unit: text, active: z.boolean().default(true) }),
   trips: z.object({
     name: text,
+    boatId: id.nullable().optional(),
     departure: date,
     crewIds: z.array(id).min(1).max(100),
     captainId: id.nullable().optional(),
@@ -35,7 +37,8 @@ export const schemas = {
     attachmentId: attachment,
   }),
   expenses: z.object({
-    tripId: id,
+    tripId: id.nullable().optional(),
+    boatId: id.nullable().optional(),
     date,
     productId: id,
     supplier: z.string().trim().max(200).default(''),

@@ -981,6 +981,7 @@ tbody tr:hover {
   cursor: pointer;
 }
 .switch-track {
+  pointer-events: none;
   width: 30px;
   height: 17px;
   background: #dadfd1;
@@ -2090,6 +2091,30 @@ tbody tr:hover {
   border-radius: 9px;
   margin-top: 7px;
   padding: 8px 12px;
+}
+.wage-member-payment {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.wage-member-payment .switch-label {
+  white-space: normal;
+}
+.assignment-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.assignment-list {
+  max-height: 42vh;
+  overflow-y: auto;
+}
+.assignment-list .crew-check {
+  align-items: flex-start;
+  padding-block: 0.75rem;
 }
 .wage-member {
   display: grid;

@@ -113,6 +113,18 @@ function SettlementEditor({ trip, onComplete }: { trip: Entity; onComplete: () =
     }
   }
   async function complete() {
+    const unassigned = data!.entities.expenses.filter(
+      (e) => !e.tripId && e.boatId === trip.boatId && trip.boatId,
+    );
+    if (
+      unassigned.length &&
+      !(await confirmAction(
+        t('Unassigned expenses remain'),
+        `${unassigned.length} · ${t('Review unassigned expenses before completing this trip.')}`,
+        t('Continue without attaching'),
+      ))
+    )
+      return;
     if (
       !(await confirmAction(
         t('Complete and archive this trip?'),

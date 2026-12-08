@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { emptySnapshot } from '../shared/models.ts';
 import { normalizeSnapshot } from '../shared/normalize-snapshot.ts';
+import { advanceRevision } from '../shared/crew-ledger.ts';
 import { seed } from '../api/src/services/seed-service.ts';
 process.env.BOATCORE_TEST = '1';
 const { createApp } = await import('../api/src/server.ts');
@@ -72,9 +73,7 @@ test('crew and dues HTTP routes persist, deduplicate and deny guest writes', asy
     assert.equal(results[0].body.id, results[1].body.id);
     assert.equal(state.entities.advances.length, 1);
     view = (await request('/state', 'GET', undefined, cookie)).body;
-    const row = view.crewLedger.pending.find(
-      (r: any) => r.crewId === crewId && r.ready && r.isFirst,
-    );
+    const row = view.crewLedger.pending.find((r: any) => r.crewId === crewId && r.ready);
     const payout = {
       sourceType: row.sourceType,
       sourceId: row.sourceId,
@@ -144,6 +143,64 @@ test('crew and dues HTTP routes persist, deduplicate and deny guest writes', asy
       !view.crewLedger.pending.some((r: any) => r.sourceId === row.sourceId && r.crewId === crewId),
     );
     assert.equal(view.crewLedger.payments.length, 1);
+    const immediateKey = randomUUID();
+    const immediateBody = {
+      date: '2026-11-19',
+      paymentDate: '2026-11-19',
+      paymentMode: 'full',
+      confirmExcess: true,
+      advanceRevisions: { [crewId]: advanceRevision(state, crewId) },
+      members: [{ crewId, amount: '300', paid: true }],
+    };
+    const immediate = await Promise.all([
+      request('/crew/wages', 'POST', immediateBody, cookie, immediateKey),
+      request('/crew/wages', 'POST', immediateBody, cookie, immediateKey),
+    ]);
+    assert.equal(immediate[0].status, 201);
+    assert.equal(immediate[0].body.id, immediate[1].body.id);
+    assert.equal(
+      state.entities.crewPayments.filter((p) => p.sourceId === immediate[0].body.id).length,
+      1,
+    );
+    view = (await request('/state', 'GET', undefined, cookie)).body;
+    assert(!view.crewLedger.pending.some((r: any) => r.sourceId === immediate[0].body.id));
+    const expense = await request(
+      '/records/expenses',
+      'POST',
+      {
+        boatId: active.boatId,
+        tripId: null,
+        date: '2026-11-03',
+        productId: state.entities.products[0].id,
+        quantity: '1',
+        unitPrice: '100',
+        initialPaid: '50',
+      },
+      cookie,
+    );
+    assert.equal(expense.status, 201);
+    const assignKey = randomUUID();
+    const assignBody = {
+      tripVersion: active.version,
+      expenses: [{ id: expense.body.id, version: expense.body.version }],
+    };
+    assert.equal(
+      (await request(`/trips/${active.id}/expenses`, 'POST', assignBody, guest)).status,
+      403,
+    );
+    const linked = await Promise.all([
+      request(`/trips/${active.id}/expenses`, 'POST', assignBody, cookie, assignKey),
+      request(`/trips/${active.id}/expenses`, 'POST', assignBody, cookie, assignKey),
+    ]);
+    assert.equal(linked[0].status, 200);
+    assert.equal(linked[0].body[0].id, expense.body.id);
+    assert.equal(linked[1].body[0].version, linked[0].body[0].version);
+    assert.equal(state.entities.expenses.filter((e) => e.id === expense.body.id).length, 1);
+    assert.equal(linked[0].body[0].payments.length, 1);
+    assert.equal(
+      (await request(`/trips/${active.id}/expenses`, 'POST', assignBody, cookie)).status,
+      409,
+    );
   } finally {
     await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
   }

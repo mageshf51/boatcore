@@ -1,5 +1,43 @@
 import { usePreferences } from '../stores/preferences-store';
 const ta: Record<string, string> = {
+  Boat: 'படகு',
+  Boats: 'படகுகள்',
+  'Add boat': 'படகு சேர்',
+  'Boat name': 'படகின் பெயர்',
+  'Choose boat': 'படகைத் தேர்வு செய்',
+  'All boats': 'அனைத்து படகுகள்',
+  'Not set': 'குறிப்பிடப்படவில்லை',
+  'Assign trip later': 'பயணத்தைப் பின்னர் இணைக்கலாம்',
+  'Trip not assigned': 'பயணம் இணைக்கப்படவில்லை',
+  'Trip assignment': 'பயண இணைப்பு',
+  'All expenses': 'அனைத்து செலவுகள்',
+  'Save the expense now and attach it when the trip is created.':
+    'செலவை இப்போது பதிவு செய்து, பயணம் உருவாக்கிய பிறகு இணைக்கலாம்.',
+  'Choose a boat for this trip first': 'இந்த பயணத்திற்குப் படகைத் தேர்வு செய்யவும்',
+  'Attach expenses': 'செலவுகளை இணை',
+  'Attach expenses?': 'செலவுகளை இணைக்கவா?',
+  'Assign trip': 'பயணத்தை இணை',
+  'Search expenses': 'செலவுகளைத் தேடு',
+  'Original expense dates, bills and payments are retained.':
+    'அசல் செலவு தேதி, பில் மற்றும் பணம் செலுத்திய விவரங்கள் தொடரும்.',
+  'Unassigned expenses remain': 'இணைக்கப்படாத செலவுகள் உள்ளன',
+  'Review unassigned expenses before completing this trip.':
+    'பயணத்தை முடிக்கும் முன் இணைக்கப்படாத செலவுகளைச் சரிபார்க்கவும்.',
+  'Continue without attaching': 'இணைக்காமல் தொடர்க',
+  'Paid now': 'பணம் கொடுக்கப்பட்டது',
+  'Mark all selected as paid': 'தேர்ந்தெடுத்த அனைவருக்கும் பணம் கொடுக்கப்பட்டது',
+  'Payment date': 'பணம் கொடுத்த தேதி',
+  'Advance handling': 'முன்பணம் கணக்கிடும் முறை',
+  'Pay full wages; keep advances': 'முழுக் கூலி கொடு; முன்பணத்தை வைத்திரு',
+  'Deduct outstanding advance': 'நிலுவை முன்பணத்தைக் கழி',
+  'Save and mark paid': 'செலுத்தியதாகச் சேமி',
+  'Save wages and record payment?': 'ஊதியத்தையும் பணம் கொடுத்ததையும் பதிவு செய்யவா?',
+  'Full wages are paid; existing advances stay outstanding.':
+    'முழு ஊதியம் கொடுக்கப்படும்; முன்பணம் தொடர்ந்து நிலுவையில் இருக்கும்.',
+  'Outstanding advances are deducted from the selected wages.':
+    'தேர்ந்தெடுத்த ஊதியத்தில் நிலுவை முன்பணம் கழிக்கப்படும்.',
+  'Choose any payable salary. Advance recovery is calculated for the salary you pay and recorded once.':
+    'எந்த நிலுவைச் சம்பளத்தையும் செலுத்தலாம். செலுத்தும் சம்பளத்தில் முன்பணம் ஒருமுறை மட்டுமே கழிக்கப்படும்.',
   Captain: 'கேப்டன்',
   'Eligible as captain': 'கேப்டனாகத் தேர்வு செய்யலாம்',
   'Auto-select eligible captain': 'தகுதியான கேப்டனைத் தானாக தேர்வு செய்',
@@ -31,7 +69,6 @@ const ta: Record<string, string> = {
   'Pay full salary anyway leaves the advance outstanding.':
     'முழுச் சம்பளம் செலுத்தினால் முன்பணம் நிலுவையாக இருக்கும்.',
   'Complete the trip first': 'முதலில் பயணத்தை முடிக்கவும்',
-  'Pay earlier salary first': 'முந்தைய சம்பளத்தை முதலில் செலுத்தவும்',
   'Common wage': 'அனைவருக்கும் பொது ஊதியம்',
   'Apply to selected crew': 'தேர்ந்தெடுத்த அனைவருக்கும் பயன்படுத்து',
   'Buyer dues': 'வாங்குபவர் நிலுவை',
@@ -50,8 +87,6 @@ const ta: Record<string, string> = {
   'Included in owner profit': 'உரிமையாளர் லாபத்தில் சேர்க்கப்பட்டது',
   'Finance access required': 'நிதி அணுகல் தேவை',
   'Legacy record treated as fully paid': 'பழைய பதிவு முழுத் தொகை செலுத்தியதாக கருதப்படுகிறது',
-  'Advances are applied oldest salary first. Final trip shares can be paid after completing the trip. Draft shares do not reserve advances.':
-    'முன்பணம் பழைய சம்பளத்தில் முதலில் கழிக்கப்படும். பயணம் முடிந்ததும் இறுதிப் பங்குத் தொகையை செலுத்தலாம். வரைவு பங்குகளுக்கு முன்பணம் ஒதுக்கப்படாது.',
   'Land wages reduce owner profit once when recorded. Paying them does not deduct profit again.':
     'கரைப் பணி ஊதியம் பதிவு செய்யும்போது ஒருமுறை மட்டுமே லாபத்தில் கழிக்கப்படும். செலுத்தும்போது மீண்டும் கழிக்கப்படாது.',
   'Trip information': 'பயணத் தகவல்கள்',

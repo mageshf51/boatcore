@@ -35,6 +35,8 @@ export function seed(s: Snapshot, sample = false, demo = false) {
     e({ name, unit: name === 'Diesel' ? 'litre' : name === 'Ice' ? 'kg' : 'item', active: true }),
   );
   if (!sample) return;
+  const boat = e({ name: 'Demo Boat', active: true });
+  s.entities.boats.push(boat);
   s.entities.crew = [
     'Arun (Captain)',
     'Kumar',
@@ -53,6 +55,7 @@ export function seed(s: Snapshot, sample = false, demo = false) {
     const departure = `2026-${String(5 + i).padStart(2, '0')}-05`;
     const trip = e({
       name: `Demo Boat · Voyage ${String(i + 1).padStart(3, '0')}`,
+      boatId: boat.id,
       departure,
       returnDate: i < 6 ? `2026-${String(5 + i).padStart(2, '0')}-14` : null,
       crewIds: s.entities.crew.map((c) => c.id),
@@ -84,6 +87,7 @@ export function seed(s: Snapshot, sample = false, demo = false) {
         tripId: trip.id,
         date: departure,
         productId: s.entities.products[0].id,
+        boatId: boat.id,
         quantity: '1000',
         unitPrice: '85',
         amount: '85000.00',

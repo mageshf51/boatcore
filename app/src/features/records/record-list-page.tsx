@@ -12,6 +12,7 @@ import { useT } from '../../lib/translations';
 import { expenseBalance } from '../../../../shared/settlement-calculator';
 import type { Entity } from '../../../../shared/models';
 import Swal from 'sweetalert2';
+import { AssignExpenseButton } from '../expenses/unassigned-expenses';
 export function RecordListPage({
   module,
 }: {
@@ -22,6 +23,8 @@ export function RecordListPage({
     [search, setSearch] = useState(''),
     [status, setStatus] = useState('all'),
     [outstanding, setOutstanding] = useState(true),
+    [assignment, setAssignment] = useState('all'),
+    [boatId, setBoatId] = useState(''),
     [expanded, setExpanded] = useState<string[]>([]);
   if (!data) return null;
   const writable = data.user.role !== 'guest',
@@ -41,6 +44,7 @@ export function RecordListPage({
       r.notes,
       r.phone,
       trip(r.tripId)?.name,
+      data.entities.boats.find((b) => b.id === (r.boatId || trip(r.tripId)?.boatId))?.name,
       data.entities.products.find((p) => p.id === r.productId)?.name,
     ]).toLowerCase();
     if (!text.includes(search.toLowerCase())) return false;
@@ -48,6 +52,9 @@ export function RecordListPage({
       return false;
     if (module === 'sales' && status !== 'all' && r.type !== status) return false;
     if (module === 'expenses' && outstanding && Number(expenseBalance(r).balance) <= 0)
+      return false;
+    if (module === 'expenses' && assignment === 'unassigned' && r.tripId) return false;
+    if (module === 'expenses' && boatId && (r.boatId || trip(r.tripId)?.boatId) !== boatId)
       return false;
     return true;
   });
@@ -113,6 +120,7 @@ export function RecordListPage({
           'Actions',
         ]
       : [
+          'Boat',
           'Trip',
           'Date',
           'Product / item',
@@ -160,9 +168,34 @@ export function RecordListPage({
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <div className="button-row">
+          <div className="button-row wrap">
             {module === 'expenses' ? (
-              <Switch label="Outstanding only" checked={outstanding} onChange={setOutstanding} />
+              <>
+                <select
+                  aria-label={t('Boat')}
+                  value={boatId}
+                  onChange={(e) => setBoatId(e.target.value)}
+                >
+                  <option value="">{t('All boats')}</option>
+                  {data.entities.boats.map((b) => (
+                    <option value={b.id} key={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label={t('Trip assignment')}
+                  value={assignment}
+                  onChange={(e) => {
+                    setAssignment(e.target.value);
+                    if (e.target.value === 'unassigned') setOutstanding(false);
+                  }}
+                >
+                  <option value="all">{t('All expenses')}</option>
+                  <option value="unassigned">{t('Trip not assigned')}</option>
+                </select>
+                <Switch label="Outstanding only" checked={outstanding} onChange={setOutstanding} />
+              </>
             ) : (
               <>
                 <Filter size={16} />
@@ -218,7 +251,9 @@ export function RecordListPage({
                         <td className="strong">
                           <Link href={detail}>{r.name}</Link>
                           <small className="row-subtitle">
-                            {t(r.completed ? 'Completed' : 'Active')}
+                            {t(r.completed ? 'Completed' : 'Active')} ·{' '}
+                            {data.entities.boats.find((b) => b.id === r.boatId)?.name ||
+                              t('Not set')}
                           </small>
                         </td>
                         <td>{r.departure}</td>
@@ -299,7 +334,15 @@ export function RecordListPage({
                       </>
                     ) : (
                       <>
-                        <td className="strong">{parent?.name}</td>
+                        <td>
+                          {data.entities.boats.find((b) => b.id === (r.boatId || parent?.boatId))
+                            ?.name || t('Not set')}
+                        </td>
+                        <td className="strong">
+                          {parent?.name || (
+                            <span className="badge pending">{t('Trip not assigned')}</span>
+                          )}
+                        </td>
                         <td>{r.date}</td>
                         <td>{data.entities.products.find((p) => p.id === r.productId)?.name}</td>
                         <td>{r.quantity}</td>
@@ -333,14 +376,16 @@ export function RecordListPage({
                     )}
                     <td>
                       <div className="row-actions">
-                        <Link
-                          title={t('View')}
-                          aria-label={t('View')}
-                          className="icon-button"
-                          href={detail}
-                        >
-                          <Eye size={17} />
-                        </Link>
+                        {parent && (
+                          <Link
+                            title={t('View')}
+                            aria-label={t('View')}
+                            className="icon-button"
+                            href={detail}
+                          >
+                            <Eye size={17} />
+                          </Link>
+                        )}
                         {canEdit && module !== 'trip-details' && (
                           <Link
                             className="icon-button"
@@ -355,6 +400,9 @@ export function RecordListPage({
                           <button className="text-button" onClick={() => void pay(r)}>
                             {t('Record payment')}
                           </button>
+                        )}
+                        {module === 'expenses' && writable && !r.tripId && (
+                          <AssignExpenseButton expense={r} />
                         )}
                       </div>
                     </td>

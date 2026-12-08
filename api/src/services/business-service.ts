@@ -44,6 +44,13 @@ export function upsert(s: Snapshot, u: User, kind: Kind, body: unknown, id?: str
   const value = schemas[kind].parse(body) as Record<string, any>;
   if (kind === 'trips') {
     assert(!old?.completed, 'Completed trips are archived');
+    value.boatId ??= old?.boatId || null;
+    if (!old || value.boatId) {
+      assert(
+        s.entities.boats.some((b) => b.id === value.boatId && (b.active || old?.boatId === b.id)),
+        'Choose an active boat',
+      );
+    }
     assert(new Set(value.crewIds).size === value.crewIds.length, 'Duplicate crew selection');
     assert(
       value.crewIds.every((cid: string) =>
@@ -62,15 +69,21 @@ export function upsert(s: Snapshot, u: User, kind: Kind, body: unknown, id?: str
       !value.returnDate || value.returnDate >= value.departure,
       'Return cannot be before departure',
     );
-    const linked = [...s.entities.sales, ...s.entities.expenses].filter((r) => r.tripId === id);
+    const sales = id ? s.entities.sales.filter((r) => r.tripId === id) : [];
+    const expenses = id ? s.entities.expenses.filter((r) => r.tripId === id) : [];
     assert(
-      linked.every(
+      sales.every(
         (r) => r.date >= value.departure && (!value.returnDate || r.date <= value.returnDate),
-      ),
+      ) && expenses.every((r) => !value.returnDate || r.date <= value.returnDate),
       'Trip dates must include its transactions',
     );
+    assert(
+      expenses.every((r) => !r.boatId || r.boatId === value.boatId) &&
+        (!old?.boatId || old.boatId === value.boatId || (!sales.length && !expenses.length)),
+      'A trip with transactions cannot move to another boat',
+    );
   }
-  if (['sales', 'expenses', 'settlements'].includes(kind)) {
+  if (['sales', 'settlements'].includes(kind)) {
     const trip = tripFor(s, value.tripId);
     assert(!trip.completed, 'Completed trips are archived');
     assert(!old || old.tripId === value.tripId, 'A saved record cannot move to another trip');
@@ -80,7 +93,31 @@ export function upsert(s: Snapshot, u: User, kind: Kind, body: unknown, id?: str
         'Transaction date must be within the trip dates',
       );
   }
-  if (kind === 'crew' || kind === 'products')
+  if (kind === 'expenses') {
+    value.tripId ||= null;
+    assert(
+      !old?.tripId || old.tripId === value.tripId,
+      'A saved record cannot move to another trip',
+    );
+    const trip = value.tripId ? tripFor(s, value.tripId) : null;
+    assert(!trip?.completed, 'Completed trips are archived');
+    value.boatId ||= trip?.boatId || old?.boatId || null;
+    if (!trip || value.boatId) {
+      assert(
+        s.entities.boats.some((b) => b.id === value.boatId && (b.active || old?.boatId === b.id)),
+        'Choose an active boat',
+      );
+    }
+    assert(
+      !trip?.boatId || trip.boatId === value.boatId,
+      'Expense and trip must belong to the same boat',
+    );
+    assert(
+      !trip?.returnDate || value.date <= trip.returnDate,
+      'Expense cannot be after the trip return date',
+    );
+  }
+  if (kind === 'crew' || kind === 'products' || kind === 'boats')
     assert(
       !s.entities[kind].some(
         (x) =>

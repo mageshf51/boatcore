@@ -101,6 +101,7 @@ export function DuesPayablesPage() {
                   buyers ? 'Received amount' : 'Paid amount',
                   'Balance',
                   'Status',
+                  'Bill',
                   'Actions',
                 ].map((h) => (
                   <th key={h}>{t(h)}</th>
@@ -122,7 +123,20 @@ export function DuesPayablesPage() {
                       </small>
                     </td>
                     <td>
-                      <Link href={`/trip-details/${r.tripId}`}>{trip(r.tripId)?.name}</Link>
+                      {r.tripId ? (
+                        <Link href={`/trip-details/${r.tripId}`}>{trip(r.tripId)?.name}</Link>
+                      ) : (
+                        <span className="badge pending">{t('Trip not assigned')}</span>
+                      )}
+                      {!buyers && (
+                        <small className="row-subtitle">
+                          {
+                            data.entities.boats.find(
+                              (b) => b.id === (r.boatId || trip(r.tripId)?.boatId),
+                            )?.name
+                          }
+                        </small>
+                      )}
                     </td>
                     <td>{r.date}</td>
                     <td className="number">{inr(r.amount)}</td>
@@ -132,6 +146,20 @@ export function DuesPayablesPage() {
                       <span className={`badge ${Number(b.balance) > 0 ? 'pending' : 'paid'}`}>
                         {t(b.status)}
                       </span>
+                    </td>
+                    <td>
+                      {r.attachmentId ? (
+                        <a
+                          className="text-button"
+                          href={`/api/uploads/${r.attachmentId}`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {t('View')}
+                        </a>
+                      ) : (
+                        '—'
+                      )}
                     </td>
                     <td>
                       <div className="row-actions">

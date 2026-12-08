@@ -10,6 +10,7 @@ import { AuditTable } from '../history/history-page';
 import { expenseBalance } from '../../../../shared/settlement-calculator';
 import { inr } from '../../lib/api-client';
 import { useT } from '../../lib/translations';
+import { UnassignedExpenses } from '../expenses/unassigned-expenses';
 export function TripDetailsPage({ id }: { id: string }) {
   const { data } = useWorkspace(),
     t = useT(),
@@ -45,6 +46,12 @@ export function TripDetailsPage({ id }: { id: string }) {
       />
       <div className="trip-facts">
         <span>
+          {t('Boat')}:{' '}
+          <strong>
+            {data.entities.boats.find((b) => b.id === trip.boatId)?.name || t('Not set')}
+          </strong>
+        </span>
+        <span>
           <CalendarDays size={16} />
           {t('Departure')}: <strong>{trip.departure}</strong>
         </span>
@@ -56,6 +63,7 @@ export function TripDetailsPage({ id }: { id: string }) {
           <strong>{crew.length}</strong> {t('Crew')}
         </span>
       </div>
+      <UnassignedExpenses trip={trip} />
       <div className="tabs" role="tablist">
         {(summary
           ? ['Overview', 'Crew shares', 'Sales', 'Expenses', 'Settlement', 'History']
@@ -78,6 +86,7 @@ export function TripDetailsPage({ id }: { id: string }) {
             <h2>{t('Trip information')}</h2>
             {[
               ['Trip', trip.name],
+              ['Boat', data.entities.boats.find((b) => b.id === trip.boatId)?.name || t('Not set')],
               ['Departure', trip.departure],
               ['Return', trip.returnDate || '—'],
               ['Crew count', crew.length],

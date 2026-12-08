@@ -12,7 +12,7 @@ import type { Entity } from '../../../../shared/models';
 export function SettingsPage() {
   const { data, refresh } = useWorkspace(),
     t = useT(),
-    [tab, setTab] = useState<'crew' | 'products' | 'config'>('crew'),
+    [tab, setTab] = useState<'crew' | 'products' | 'boats' | 'config'>('crew'),
     [search, setSearch] = useState('');
   if (!data) return null;
   const writable = data.user.role !== 'guest';
@@ -29,17 +29,20 @@ export function SettingsPage() {
       confirmButtonColor: '#242625',
     });
     if (!name.isConfirmed || !name.value.trim()) return;
-    const extra = await Swal.fire({
-      title: t(master === 'crew' ? 'Serial number' : 'Unit'),
-      input: master === 'crew' ? 'number' : 'text',
-      inputValue:
-        master === 'crew'
-          ? record?.serial || Math.max(0, ...data!.entities.crew.map((c) => c.serial)) + 1
-          : record?.unit || 'item',
-      showCancelButton: true,
-      confirmButtonText: t('Save'),
-      confirmButtonColor: '#242625',
-    });
+    const extra =
+      master === 'boats'
+        ? { isConfirmed: true, value: '' }
+        : await Swal.fire({
+            title: t(master === 'crew' ? 'Serial number' : 'Unit'),
+            input: master === 'crew' ? 'number' : 'text',
+            inputValue:
+              master === 'crew'
+                ? record?.serial || Math.max(0, ...data!.entities.crew.map((c) => c.serial)) + 1
+                : record?.unit || 'item',
+            showCancelButton: true,
+            confirmButtonText: t('Save'),
+            confirmButtonColor: '#242625',
+          });
     if (!extra.isConfirmed) return;
     let isCaptain = record?.isCaptain || false;
     if (master === 'crew') {
@@ -64,7 +67,9 @@ export function SettingsPage() {
           version: record?.version,
           ...(master === 'crew'
             ? { serial: Number(extra.value), isCaptain }
-            : { unit: extra.value }),
+            : master === 'products'
+              ? { unit: extra.value }
+              : {}),
         }),
       });
       await refresh();
@@ -92,6 +97,7 @@ export function SettingsPage() {
         {[
           ['crew', 'Crew members'],
           ['products', 'Products'],
+          ['boats', 'Boats'],
           ['config', 'Configuration'],
         ].map(([key, label]) => (
           <button
@@ -131,7 +137,9 @@ export function SettingsPage() {
             <table>
               <thead>
                 <tr>
-                  <th>{t(tab === 'crew' ? 'Serial number' : 'Unit')}</th>
+                  <th>
+                    {t(tab === 'crew' ? 'Serial number' : tab === 'products' ? 'Unit' : 'S.No.')}
+                  </th>
                   <th>{t('Name')}</th>
                   <th>{t('Active status')}</th>
                   <th>{t('Actions')}</th>
@@ -143,9 +151,9 @@ export function SettingsPage() {
                   .sort((a, b) =>
                     tab === 'crew' ? a.serial - b.serial : a.name.localeCompare(b.name),
                   )
-                  .map((r) => (
+                  .map((r, i) => (
                     <tr key={r.id}>
-                      <td>{tab === 'crew' ? r.serial : r.unit}</td>
+                      <td>{tab === 'crew' ? r.serial : tab === 'products' ? r.unit : i + 1}</td>
                       <td className="strong">
                         {r.name}
                         {tab === 'crew' && r.isCaptain && (
