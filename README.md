@@ -2,9 +2,11 @@
 
 BoatCore is a fishing boat management app that follows a trip from departure to settlement. It brings together fish sales, expenses, buyer dues, supplier bills, and crew payments so the boat owner can see how much a trip earned, what’s still unpaid, and how much each crew member should receive.
 
+The latest update adds a database-backed boat master, expenses recorded before a trip and assigned later, wages marked paid during entry, and salary payments in any order. See [the usage and local/cloud update guide](docs/PRE-TRIP-AND-PAID-WAGES.md).
+
 ## From departure to settlement
 
-1. **Start a trip.** Enter the departure date, select the crew, and assign a captain. The crew count updates as people are added or removed.
+1. **Start a trip.** Choose the boat, enter the departure date, select the crew, and assign a captain. The crew count updates as people are added or removed. Preparation expenses may already have been recorded for the boat and can be attached to this trip.
 2. **Record sales and expenses.** Link fish sales, cash entries, and operating costs to the trip. Expenses can include quantities, unit prices, initial payments, and bill attachments.
 3. **End the trip.** Enter the return date. The trip stays editable at this point, so the team can review figures and make corrections before settlement.
 4. **Review the settlement.** Check sales, expenses, wages, and deductions. The app calculates crew shares and trip profit, including the captain’s extra half share when enabled.
@@ -14,12 +16,12 @@ BoatCore is a fishing boat management app that follows a trip from departure to 
 
 One of the main problems I wanted BoatCore to handle was keeping track of payments that happen after the original transaction. A buyer might pay part of a fish bill today and clear the rest next week. A supplier bill might still be unpaid after the trip has been settled.
 
-| Situation | What BoatCore tracks |
-| --- | --- |
-| A buyer buys fish on credit | The sale amount, payments received, and the remaining balance |
-| A supplier bill is partially paid | The original expense, each payment, and what the boat still owes |
-| A crew member receives an advance | The advance, how much is recovered from earnings, and any balance carried forward |
-| Someone works on land between trips | Their wages and payment history |
+| Situation                           | What BoatCore tracks                                                              |
+| ----------------------------------- | --------------------------------------------------------------------------------- |
+| A buyer buys fish on credit         | The sale amount, payments received, and the remaining balance                     |
+| A supplier bill is partially paid   | The original expense, each payment, and what the boat still owes                  |
+| A crew member receives an advance   | The advance, how much is recovered from earnings, and any balance carried forward |
+| Someone works on land between trips | Their wages and payment history                                                   |
 
 For example, if a buyer owes ₹20,000 and pays ₹8,000 later, the outstanding balance drops to ₹12,000. The original sale stays at ₹20,000 and the collection is recorded separately. The same approach applies to supplier payments, so paying a fuel bill after a trip closes keeps the original expense and settled profit intact.
 
@@ -40,13 +42,13 @@ Crew shares from completed trips become payable. If a crew member has an outstan
 
 ## How it’s built
 
-| Part | Technology and responsibility |
-| --- | --- |
-| Frontend | Next.js, React, and TypeScript for the dashboard, forms, and responsive workspace |
-| API | Express and TypeScript for authentication, validation, permissions, and business rules |
-| Storage | SQL Server for operational data and reporting. The demo uses SQLite with fictional records. |
-| Settlement logic | Shared TypeScript code for decimal arithmetic, crew share allocation, and rounding |
+| Part             | Technology and responsibility                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------- |
+| Frontend         | Next.js, React, and TypeScript for the dashboard, forms, and responsive workspace           |
+| API              | Express and TypeScript for authentication, validation, permissions, and business rules      |
+| Storage          | SQL Server for operational data and reporting. The demo uses SQLite with fictional records. |
+| Settlement logic | Shared TypeScript code for decimal arithmetic, crew share allocation, and rounding          |
 
 The **[settlement calculator](shared/settlement-calculator.ts)** shows how the financial rules work. The **[architecture notes](docs/ARCHITECTURE.md)** explain how the UI, API, and database fit together.
 
-This version is designed for a small boat team. Multi-boat management and offline sync are outside the current scope.
+This version is designed for a small boat team. Boat-specific expense preparation and assignment are supported. Per-boat access isolation and offline sync are outside the current scope.

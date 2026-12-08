@@ -8,3 +8,5 @@ api/data/
 api/uploads/
 playwright-report/
 test-results/
+.boatcore-update-backups/
+*.boatcore-update-tmp
