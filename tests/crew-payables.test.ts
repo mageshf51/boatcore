@@ -9,6 +9,7 @@ import {
   ownerTotals,
   saleBalance,
   tripSummary,
+  advanceRevision,
 } from '../shared/crew-ledger.ts';
 import { upsert, completeTrip } from '../api/src/services/business-service.ts';
 import {
@@ -64,7 +65,7 @@ function pay(
   mode: 'net' | 'full' = 'net',
   confirmExcess = true,
 ) {
-  const row = crewLedger(s).pending.find((r) => r.ready && r.isFirst)!;
+  const row = crewLedger(s).pending.find((r) => r.ready)!;
   return payCrew(s, user, {
     sourceType: row.sourceType,
     sourceId: row.sourceId,
@@ -82,6 +83,7 @@ test('captain-only rule rejects forged +0.5 for regular crew and respects per-tr
     regular = upsert(s, user, 'crew', { name: 'Regular', serial: 2, isCaptain: false });
   const trip = upsert(s, user, 'trips', {
     name: 'Captain test',
+    boatId: upsert(s, user, 'boats', { name: 'Captain boat' }).id,
     departure: '2026-11-01',
     crewIds: [captain.id, regular.id],
     captainId: captain.id,
@@ -108,7 +110,7 @@ test('advance carries across two trips; rows leave pending after pay; recovery i
   assert.equal(rows.length, 2);
   assert.equal(rows[0].salary, '2100.00');
   assert.equal(rows[0].overdue, '900.00');
-  assert.equal(rows[1].balance, '1200.00');
+  assert.equal(rows[1].balance, '0.00');
   assert.throws(() => pay(s, 'net', false), /explicit confirmation/);
   const first = pay(s);
   assert.equal(first.amount, '0.00');
@@ -133,20 +135,23 @@ test('excess-advance full-salary override preserves debt and records the exact c
   assert.equal(crewLedger(s).pending.length, 1);
   assert.equal(crewLedger(s).pending[0].overdue, '900.00');
 });
-test('duplicate, stale and out-of-order crew payments are rejected', () => {
+test('any pending salary can be paid first; duplicate and stale payments are rejected', () => {
   const { s, crew } = fixture();
   const rows = crewLedger(s).pending;
-  assert.throws(
-    () =>
-      payCrew(s, user, {
-        sourceType: rows[1].sourceType,
-        sourceId: rows[1].sourceId,
-        crewId: crew.id,
-        revision: rows[1].revision,
-        date: '2026-11-19',
-      }),
-    /earlier pending/,
-  );
+  addAdvance(s, user, { crewId: crew.id, date: '2026-11-01', amount: '3000' });
+  const latest = crewLedger(s).pending[1];
+  const laterPaid = payCrew(s, user, {
+    sourceType: latest.sourceType,
+    sourceId: latest.sourceId,
+    crewId: crew.id,
+    revision: latest.revision,
+    date: '2026-11-19',
+    confirmExcess: true,
+  });
+  assert.equal(laterPaid.appliedAdvance, '2100.00');
+  assert.equal(laterPaid.amount, '0.00');
+  assert.equal(crewLedger(s).pending[0].sourceId, rows[0].sourceId);
+  assert.equal(crewLedger(s).pending[0].balance, '1200.00');
   addAdvance(s, user, { crewId: crew.id, date: '2026-11-01', amount: '100' });
   assert.throws(
     () =>
@@ -248,6 +253,66 @@ test('buyer partial receipts close dues after trip completion without changing r
   assert.equal(saleBalance(sale).status, 'Paid');
   assert.equal(tripSummary(s, trip).revenue, revenue);
   assert.equal(s.entities.sales.find((x) => x.id === sale.id)!.payments.length, 3);
+});
+test('wages can be paid on creation per person, bypassing older salaries without recovering advances twice', () => {
+  const { s, crew } = fixture();
+  const second = upsert(s, user, 'crew', { name: 'Second worker', serial: 2 });
+  addAdvance(s, user, { crewId: crew.id, date: '2026-11-01', amount: '100' });
+  const wages = saveWages(s, user, {
+    date: '2026-11-19',
+    notes: 'Arrival work',
+    paymentDate: '2026-11-19',
+    advanceRevisions: { [crew.id]: advanceRevision(s, crew.id) },
+    members: [
+      { crewId: crew.id, amount: '300', paid: true },
+      { crewId: second.id, amount: '500' },
+    ],
+  });
+  const payment = s.entities.crewPayments.find((p) => p.sourceId === wages.id)!;
+  assert.equal(payment.amount, '300.00');
+  assert.equal(payment.appliedAdvance, '0.00');
+  assert.equal(outstandingAdvance(s, crew.id).toFixed(2), '100.00');
+  assert(!crewLedger(s).pending.some((r) => r.sourceId === wages.id && r.crewId === crew.id));
+  assert(crewLedger(s).pending.some((r) => r.sourceId === wages.id && r.crewId === second.id));
+  assert.equal(crewLedger(s).pending.filter((r) => r.sourceType === 'trip').length, 2);
+  assert.equal(ownerTotals(s).landWages, '800.00');
+  assert(s.audit.some((a) => a.action === 'salary-paid' && a.after?.sourceId === wages.id));
+  assert.throws(
+    () =>
+      saveWages(
+        s,
+        user,
+        {
+          ...wages,
+          members: [{ crewId: crew.id, amount: '301', paid: true }],
+        },
+        wages.id,
+      ),
+    /paid wage/,
+  );
+});
+test('immediate net wage payments recover only the available advance; a failed batch leaves nothing saved', () => {
+  const { s, crew } = fixture();
+  addAdvance(s, user, { crewId: crew.id, date: '2026-11-01', amount: '100' });
+  const body = {
+    date: '2026-11-19',
+    paymentDate: '2026-11-19',
+    paymentMode: 'net',
+    advanceRevisions: { [crew.id]: advanceRevision(s, crew.id) },
+    members: [{ crewId: crew.id, amount: '300', paid: true }],
+  };
+  const before = structuredClone(s);
+  assert.throws(() => saveWages(s, user, { ...body, paymentDate: '2026-11-18' }), /salary date/);
+  assert.deepEqual(s, before);
+  assert.throws(() => saveWages(s, user, { ...body, advanceRevisions: {} }), /Advance changed/);
+  assert.deepEqual(s, before);
+  const batch = saveWages(s, user, body);
+  const p = s.entities.crewPayments.find((p) => p.sourceId === batch.id)!;
+  assert.equal(p.amount, '200.00');
+  assert.equal(p.appliedAdvance, '100.00');
+  assert.equal(outstandingAdvance(s, crew.id).toFixed(2), '0.00');
+  assert(!crewLedger(s).pending.some((r) => r.sourceId === batch.id));
+  assert.equal(ownerTotals(s).landWages, '300.00');
 });
 test('guest cannot write new crew advances, wages, payouts or receipts', () => {
   const { s, crew } = fixture();

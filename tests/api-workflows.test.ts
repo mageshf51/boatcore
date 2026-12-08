@@ -86,10 +86,18 @@ test('authenticated workflows, guest enforcement, conflicts, idempotency and arc
     );
     assert.equal(state.entities.crew.length, 1);
     const p = state.entities.products[0];
+    const boat = await request('/records/boats', 'POST', { name: 'Integration boat' }, operator);
+    assert.equal(boat.status, 201);
     const trip = await request(
       '/records/trips',
       'POST',
-      { name: 'Integration voyage', departure: '2026-11-01', crewIds: [c.body.id], notes: '' },
+      {
+        name: 'Integration voyage',
+        boatId: boat.body.id,
+        departure: '2026-11-01',
+        crewIds: [c.body.id],
+        notes: '',
+      },
       operator,
     );
     assert.equal(trip.status, 201);
@@ -217,7 +225,9 @@ test('authenticated workflows, guest enforcement, conflicts, idempotency and arc
     snapshot = await request('/state', 'GET', undefined, operator);
     assert(snapshot.body.entities.trips[0].completed);
     assert.equal(snapshot.body.summaries[0].revenue, '379000.00');
-    assert(snapshot.body.audit.some((a: any) => a.actor === 'Operator One' && a.action === 'complete'));
+    assert(
+      snapshot.body.audit.some((a: any) => a.actor === 'Operator One' && a.action === 'complete'),
+    );
     assert.equal(
       (await request('/records/messages', 'POST', { text: 'Hello team' }, guest)).status,
       403,
