@@ -3,7 +3,7 @@
 IF OBJECT_ID('dbo.AppState') IS NULL
 BEGIN
  CREATE TABLE dbo.AppState(Id int NOT NULL PRIMARY KEY CHECK(Id=1),Payload nvarchar(max) NOT NULL CHECK(ISJSON(Payload)=1),Version rowversion);
- INSERT dbo.AppState(Id,Payload) VALUES(1,N'{"users":[],"sessions":[],"attempts":{},"entities":{"crew":[],"products":[],"trips":[],"sales":[],"expenses":[],"settlements":[],"messages":[]},"audit":[],"settings":{"commissionPercent":"2","crewPercent":"21","fieldVisibility":{"admin":["*"],"guest":["*"],"operator":["operations","finance"]}}}');
+ INSERT dbo.AppState(Id,Payload) VALUES(1,N'{"users":[],"sessions":[],"attempts":{},"entities":{"boats":[],"crew":[],"products":[],"trips":[],"sales":[],"expenses":[],"settlements":[],"messages":[]},"audit":[],"settings":{"commissionPercent":"2","crewPercent":"21","fieldVisibility":{"admin":["*"],"guest":["*"],"operator":["operations","finance"]}}}');
 END;
 IF OBJECT_ID('dbo.Records') IS NULL
 BEGIN

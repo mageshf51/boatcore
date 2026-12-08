@@ -32,3 +32,6 @@ GRANT SELECT ON dbo.BuyerReceipts TO boatcore_app;
 GRANT SELECT ON dbo.ExpensePayments TO boatcore_app;
 GRANT SELECT ON dbo.BuyerDues TO boatcore_app;
 GRANT SELECT ON dbo.SupplierPayables TO boatcore_app;
+GRANT SELECT ON dbo.Boats TO boatcore_app;
+GRANT SELECT ON dbo.UnassignedExpenses TO boatcore_app;
+GRANT EXECUTE ON dbo.GetUnassignedExpenses TO boatcore_app;
