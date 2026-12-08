@@ -8,6 +8,8 @@ import Swal from 'sweetalert2';
 import { useWorkspace } from '../../components/providers/workspace-provider';
 import { PageHeader } from '../../components/ui/page-header';
 import { SearchableProductSelect } from '../../components/ui/searchable-product-select';
+import { BoatSelect } from '../../components/ui/boat-select';
+import { UnassignedExpenses } from '../expenses/unassigned-expenses';
 import { saleBalance } from '../../../../shared/crew-ledger';
 import { Field, AttachmentInput, Switch } from '../../components/ui/form-controls';
 import { confirmAction, success, failure } from '../../components/ui/action-feedback';
@@ -49,6 +51,10 @@ function RecordForm({
         notes: '',
         returnDate: null,
         tripId: '',
+        boatId:
+          data?.entities.boats.filter((b) => b.active).length === 1
+            ? data.entities.boats.find((b) => b.active)!.id
+            : '',
         date: today(),
         type: 'sale',
         buyer: '',
@@ -122,10 +128,11 @@ function RecordForm({
     if (!(await confirmAction(t('Save changes?'), undefined, t('Confirm')))) return;
     setBusy(true);
     try {
-      await api(`/records/${kind}${existing ? `/${existing.id}` : ''}`, {
+      const saved = await api(`/records/${kind}${existing ? `/${existing.id}` : ''}`, {
         method: existing ? 'PUT' : 'POST',
         body: JSON.stringify({
           ...form,
+          ...(kind === 'expenses' ? { tripId: form.tripId || null } : {}),
           ...(kind === 'sales' && !existing
             ? {
                 initialPaid: form.type === 'cash' || saleFullyPaid ? form.amount : form.initialPaid,
@@ -138,7 +145,11 @@ function RecordForm({
       });
       await refresh();
       await success(t('Saved successfully'));
-      router.push(`/${kind}`);
+      const hasUnassigned =
+        kind === 'trips' &&
+        !existing &&
+        data!.entities.expenses.some((e) => !e.tripId && e.boatId === saved.boatId);
+      router.push(hasUnassigned ? `/trip-details/${saved.id}` : `/${kind}`);
     } catch (e: any) {
       await failure(e.message, t('Something went wrong'));
     } finally {
@@ -184,6 +195,7 @@ function RecordForm({
         <div className="form-grid">
           {kind === 'trips' ? (
             <>
+              <BoatSelect value={form.boatId || ''} onChange={(id) => set('boatId', id)} />
               <Field label="Trip name">
                 <input
                   required
@@ -286,21 +298,51 @@ function RecordForm({
             </>
           ) : (
             <>
+              {kind === 'expenses' && (
+                <BoatSelect
+                  value={
+                    form.boatId ||
+                    data.entities.trips.find((t) => t.id === form.tripId)?.boatId ||
+                    ''
+                  }
+                  disabled={
+                    !!existing?.tripId &&
+                    !!data.entities.trips.find((t) => t.id === existing.tripId)?.boatId
+                  }
+                  onChange={(id) =>
+                    setForm((f: any) => ({ ...f, boatId: id, tripId: existing?.tripId || '' }))
+                  }
+                />
+              )}
               <Field label="Trip">
                 <select
-                  required
-                  value={form.tripId}
+                  required={kind === 'sales'}
+                  value={form.tripId || ''}
                   onChange={(e) => set('tripId', e.target.value)}
-                  disabled={!!existing}
+                  disabled={!!existing?.tripId}
                 >
-                  <option value="">{t('Select trip')}</option>
-                  {activeTrips.map((trip) => (
-                    <option key={trip.id} value={trip.id}>
-                      {trip.name}
-                    </option>
-                  ))}
+                  <option value="">
+                    {t(kind === 'expenses' ? 'Assign trip later' : 'Select trip')}
+                  </option>
+                  {activeTrips
+                    .filter(
+                      (trip) =>
+                        kind !== 'expenses' ||
+                        trip.id === existing?.tripId ||
+                        trip.boatId === form.boatId,
+                    )
+                    .map((trip) => (
+                      <option key={trip.id} value={trip.id}>
+                        {trip.name}
+                      </option>
+                    ))}
                 </select>
               </Field>
+              {kind === 'expenses' && !form.tripId && (
+                <p className="notice">
+                  {t('Save the expense now and attach it when the trip is created.')}
+                </p>
+              )}
               <Field label="Date">
                 <input
                   required
@@ -465,6 +507,7 @@ function RecordForm({
           </button>
         </div>
       </form>
+      {kind === 'trips' && existing && <UnassignedExpenses trip={existing} />}
     </>
   );
 }
