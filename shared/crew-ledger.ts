@@ -16,7 +16,6 @@ export type CrewSalary = {
   balance: string;
   overdue: string;
   ready: boolean;
-  isFirst: boolean;
   revision: string;
   sourceVersion: number;
 };
@@ -35,7 +34,7 @@ export const paymentFor = (s: Snapshot, sourceType: string, sourceId: string, cr
   s.entities.crewPayments.find(
     (p) => p.sourceType === sourceType && p.sourceId === sourceId && p.crewId === crewId,
   );
-export function outstandingAdvance(s: Snapshot, crewId: string) {
+export function outstandingAdvance(s: Pick<Snapshot, 'entities'>, crewId: string) {
   return new Decimal(
     s.entities.advances
       .filter((a) => a.crewId === crewId)
@@ -68,7 +67,6 @@ export function crewLedger(s: Snapshot) {
         balance: payout.amount,
         overdue: '0.00',
         ready: Boolean(trip.completed),
-        isFirst: false,
         revision: '',
         sourceVersion: trip.version,
       });
@@ -92,7 +90,6 @@ export function crewLedger(s: Snapshot) {
         balance: member.amount,
         overdue: '0.00',
         ready: true,
-        isFirst: false,
         revision: '',
         sourceVersion: batch.version,
       });
@@ -103,21 +100,15 @@ export function crewLedger(s: Snapshot) {
       a.sourceId.localeCompare(b.sourceId) ||
       a.crewId.localeCompare(b.crewId),
   );
-  const remaining: Record<string, Decimal> = {},
-    first = new Set<string>();
   for (const row of pending) {
-    // Draft trip shares are informative only and do not reserve advances ahead of payable salaries.
-    const available = remaining[row.crewId] ?? outstandingAdvance(s, row.crewId);
+    // Every row is a payment preview using the currently unrecovered advance.
+    // Pending salaries never reserve it: the salary actually paid recovers it once.
+    const available = outstandingAdvance(s, row.crewId);
     const applied = Decimal.min(available, row.salary);
     row.advance = money(available);
     row.appliedAdvance = money(applied);
     row.balance = money(new Decimal(row.salary).minus(applied));
     row.overdue = money(Decimal.max(0, available.minus(row.salary)));
-    if (row.ready) {
-      row.isFirst = !first.has(row.crewId);
-      first.add(row.crewId);
-      remaining[row.crewId] = available.minus(applied);
-    }
     row.revision = [
       row.sourceVersion,
       row.salary,
@@ -140,6 +131,12 @@ export function crewLedger(s: Snapshot) {
     })),
     payments: s.entities.crewPayments,
   };
+}
+export function advanceRevision(s: Pick<Snapshot, 'entities'>, crewId: string): string {
+  return [
+    money(outstandingAdvance(s, crewId)),
+    s.entities.crewPayments.filter((p) => p.crewId === crewId).length,
+  ].join('|');
 }
 export function saleBalance(sale: Entity) {
   if (sale.type === 'cash' || sale.payments === undefined)

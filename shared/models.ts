@@ -1,6 +1,7 @@
 export type Role = 'admin' | 'operator' | 'guest';
 export type User = { id: string; name: string; role: Role };
 export type Kind =
+  | 'boats'
   | 'crew'
   | 'products'
   | 'trips'
@@ -44,6 +45,7 @@ export type Snapshot = {
   };
 };
 export const kinds: Kind[] = [
+  'boats',
   'crew',
   'products',
   'trips',
@@ -60,6 +62,7 @@ export const emptySnapshot = (): Snapshot => ({
   sessions: [],
   attempts: {},
   entities: {
+    boats: [],
     crew: [],
     products: [],
     trips: [],
