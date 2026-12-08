@@ -6,7 +6,7 @@
 | Next.js optimized production build                                             | Passed                                                                         |
 | Automated accounting/business/API tests                                        | 17 tests passed                                                                |
 | Captain-only +0.5 rule, including direct API tampering                         | Passed                                                                         |
-| Two unpaid trips, FIFO advance allocation and carry-forward                    | Passed                                                                         |
+| Two unpaid trips, selectable payment order and advance carry-forward           | Passed                                                                         |
 | Advance exceeds salary: normal recovery and full-cash override                 | Passed                                                                         |
 | Duplicate salary payment, stale balance and out-of-order payment guards        | Passed                                                                         |
 | Uniform/individual wages, edits and locking of paid members                    | Passed                                                                         |
@@ -25,3 +25,7 @@
 Test commands: `npm test`, `npm run typecheck`, `npm run build`. The API tests use isolated transactional fixtures and real HTTP requests. They do not claim SQL Server runtime execution. Browser launch failed before a page opened, so there is no claim of a passed mobile visual test. Run `npx playwright install chromium` followed by `npm run test:e2e` with app/API running in demo mode on your developer machine. Never run write tests against real financial records.
 
 Before real use, back up the existing database, apply the setup and permissions scripts, then verify advances, two pending salaries, both excess-advance choices, wage editing/payment, buyer receipts and supplier payments on SQL Server. Compare the UI with `REPORT-QUERIES.sql` and verify a guest cannot write through direct API calls.
+
+# Current verification
+
+See [9 December 2026 results](VERIFICATION-2026-12-09.md) for the current release, including completed mobile/desktop browser tests and deployment rollback checks. The results below describe the earlier release environment.

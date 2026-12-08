@@ -1,5 +1,7 @@
 # Crew, wages and dues update — 19 November 2026
 
+The [9 December update](PRE-TRIP-AND-PAID-WAGES.md) adds pre-trip expenses, paid-on-create wages, selectable salary payment order, and deployment scripts that retain the existing mobile installation.
+
 This update retains the existing app/API separation, theme, trips, sales, expenses, chat, chart, authentication and audit history. It adds only the requested crew and dues workflows plus the entry/permission changes they need.
 
 ## Existing installation: keep your data
@@ -8,7 +10,7 @@ This update retains the existing app/API separation, theme, trips, sales, expens
 2. Extract the new ZIP to a new folder. Copy your existing `api/.env` into the new `api` folder. Keep uploads on the configured persistent location (this version uses the API's `uploads` folder). If retaining the local demo, copy its `api/data` folder too.
 3. Check `node -v` is 22.13 or later. If Windows selects NVM's older Node first, use `where.exe node` and select the installed version with `nvm use`.
 4. From the new project root run `npm ci`.
-5. For SQL Server run `npm run db:setup` using your setup administrator credentials. This reruns the additive base setup and installs `003-crew-dues-payables.sql`; existing data is preserved. Then rerun `database/002-application-permissions.sql` in SSMS for the restricted application login. No DROP DATABASE or data reset is needed. Keep the SQL database name consistent with `api/.env`.
+5. For SQL Server run `npm run db:setup` using your setup administrator credentials. This reruns the additive base setup and installs `003-crew-dues-payables.sql` and `004-pre-trip-expenses.sql`; existing data is preserved. Then rerun `database/002-application-permissions.sql` in SSMS for the restricted application login. No DROP DATABASE or data reset is needed. Keep the SQL database name consistent with `api/.env`.
 6. Run `npm run dev`. For a production build run `npm run build`, then start API and app with your existing process manager. `npm run demo` is optional and uses SQLite; it is not the SQL Server startup command.
 7. Existing workspaces do not need reseeding. On a new database, run `npm run seed` after provisioning permissions; keep `SEED_SAMPLE_DATA=false` for real records.
 
@@ -26,9 +28,9 @@ Open Crew → Add advance → choose person, date, amount and notes. Advances ar
 
 Pending salaries lists a separate row for each trip/person and each land-work wage/person. For example, if Operator Three has two unpaid trip shares, both trip rows remain visible. A saved active trip's shares are marked Draft. Complete the trip settlement to make its final shares payable. This prevents paying provisional shares whose sales or deductions can still change.
 
-Rows are ordered by salary date and source ID. Pay the oldest ready salary first for that crew member. The advance column shows the projected balance before that row; later rows show the projected remainder. These are allocations of one outstanding balance, not additional loans. Summary cards show the actual outstanding advance only once.
+Rows are displayed by salary date and source ID, but any ready salary can be paid first. Each row previews recovery from the currently outstanding advance when that row is chosen. Pending rows do not reserve advances. Summary cards show the actual outstanding advance once; row previews must not be added together.
 
-Example: Operator Three has two salaries of ₹2,100 and an advance of ₹3,000. The first row shows ₹900 excess and ₹0 cash due; the second projects ₹900 advance and ₹1,200 cash due.
+Example: Operator Three has two salaries of ₹2,100 and an advance of ₹3,000. Both rows initially preview ₹900 excess and ₹0 cash due. Paying either salary recovers ₹2,100 once, then the remaining row shows ₹900 advance and ₹1,200 cash due.
 
 - Normal confirmation settles the salary using available advance and pays the net balance.
 - When advance exceeds salary, a warning gives two explicit options: **Settle against advance**, or **Pay full salary anyway**.
@@ -41,7 +43,7 @@ The salary payment date uses today's India date. It cannot be before the earning
 
 ## 3. Land-work wages
 
-Crew → Add wages → date → select crew (search, Select all or Add crew member). Enter a common wage and click Apply to selected crew, or edit each amount individually. Total amount updates immediately. Save notes and then pay individual people from Pending salaries.
+Crew → Add wages → date → select crew (search, Select all or Add crew member). Enter a common wage and click Apply to selected crew, or edit each amount individually. Total amount updates immediately. Save notes and optionally mark individual people Paid now, or pay them later from Pending salaries.
 
 Land wages can be edited. Once a person's wage is paid, their amount and membership are locked; unpaid people may still be changed. The work date is locked after the first payment. Wages are subtracted from owner-level profit once when earned/recorded. Paying wages or offsetting an advance does not subtract profit again.
 
