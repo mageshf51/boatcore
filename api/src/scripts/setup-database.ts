@@ -9,7 +9,11 @@ await admin.request().query(`IF DB_ID(N'${name}') IS NULL CREATE DATABASE [${nam
 await admin.close();
 const pool = await new sql.ConnectionPool(config).connect();
 try {
-  for (const filename of ['001-create-database.sql', '003-crew-dues-payables.sql']) {
+  for (const filename of [
+    '001-create-database.sql',
+    '003-crew-dues-payables.sql',
+    '004-pre-trip-expenses.sql',
+  ]) {
     const script = await readFile(
       new URL(`../../../database/${filename}`, import.meta.url),
       'utf8',
