@@ -13,6 +13,7 @@ import { RecordModal } from '../../components/ui/record-modal';
 import { confirmAction, failure, success } from '../../components/ui/action-feedback';
 import { api, inr, today } from '../../lib/api-client';
 import { useT } from '../../lib/translations';
+import { WageForm } from './wage-form';
 export function CrewPage() {
   const { data, refresh } = useWorkspace(),
     t = useT(),
@@ -41,10 +42,10 @@ export function CrewPage() {
       const excess = Number(row.overdue) > 0;
       const result = await Swal.fire({
         title: t(excess ? 'Advance exceeds salary' : 'Pay salary?'),
-        text: `${row.name} · ${row.trip}\n${t('Salary')}: ${inr(row.salary)} · ${t('Outstanding advance')}: ${inr(row.advance)}\n${t('Balance to pay')}: ${inr(row.balance)} · ${t('Excess advance')}: ${inr(row.overdue)}${excess ? '\n' + t('Pay full salary anyway leaves the advance outstanding.') : ''}`,
+        text: `${row.name} · ${row.trip}\n${t('Salary')}: ${inr(row.salary)} · ${t('Outstanding advance')}: ${inr(row.advance)}\n${t('Balance to pay')}: ${inr(row.balance)} · ${t('Excess advance')}: ${inr(row.overdue)}${Number(row.advance) > 0 ? '\n' + t('Pay full salary anyway leaves the advance outstanding.') : ''}`,
         icon: excess ? 'warning' : 'question',
         showCancelButton: true,
-        showDenyButton: excess,
+        showDenyButton: Number(row.advance) > 0,
         confirmButtonText: t(excess ? 'Settle against advance' : 'Confirm payment'),
         denyButtonText: t('Pay full salary anyway'),
         cancelButtonText: t('Cancel'),
@@ -163,7 +164,7 @@ export function CrewPage() {
           <>
             <div className="notice">
               {t(
-                'Advances are applied oldest salary first. Final trip shares can be paid after completing the trip. Draft shares do not reserve advances.',
+                'Choose any payable salary. Advance recovery is calculated for the salary you pay and recorded once.',
               )}
             </div>
             <div className="table-wrap">
@@ -212,14 +213,8 @@ export function CrewPage() {
                         {writable && (
                           <button
                             className="button small"
-                            disabled={busy || !row.ready || !row.isFirst}
-                            title={
-                              !row.ready
-                                ? t('Complete the trip first')
-                                : !row.isFirst
-                                  ? t('Pay earlier salary first')
-                                  : t('Pay')
-                            }
+                            disabled={busy || !row.ready}
+                            title={!row.ready ? t('Complete the trip first') : t('Pay')}
                             onClick={() => void pay(row)}
                           >
                             {t('Pay')}
@@ -320,8 +315,8 @@ export function CrewPage() {
                               {writable && row && (
                                 <button
                                   className="text-button"
-                                  disabled={busy || !row.isFirst}
-                                  title={!row.isFirst ? t('Pay earlier salary first') : t('Pay')}
+                                  disabled={busy || !row.ready}
+                                  title={t('Pay')}
                                   onClick={() => void pay(row)}
                                 >
                                   {t('Pay')}
@@ -492,219 +487,6 @@ function AdvanceForm({ initialCrewId, onClose }: { initialCrewId: string; onClos
             {t('Cancel')}
           </button>
           <button className="button" disabled={busy}>
-            {t('Save')}
-          </button>
-        </div>
-      </form>
-    </RecordModal>
-  );
-}
-function WageForm({ existing, onClose }: { existing?: Entity; onClose: () => void }) {
-  const { data, refresh } = useWorkspace(),
-    t = useT(),
-    [date, setDate] = useState(existing?.date || today()),
-    [notes, setNotes] = useState(existing?.notes || ''),
-    [query, setQuery] = useState(''),
-    [uniform, setUniform] = useState('300'),
-    [members, setMembers] = useState<Record<string, string>>(
-      Object.fromEntries((existing?.members || []).map((m: any) => [m.crewId, m.amount])),
-    ),
-    [busy, setBusy] = useState(false);
-  if (!data) return null;
-  const paid = (id: string) =>
-    Boolean(
-      existing &&
-      data.crewLedger.payments.some(
-        (p) => p.sourceType === 'wage' && p.sourceId === existing.id && p.crewId === id,
-      ),
-    );
-  const crew = data.entities.crew
-      .filter((c) => c.active || members[c.id] !== undefined)
-      .sort((a, b) => a.serial - b.serial),
-    visible = crew.filter((c) => c.name.toLowerCase().includes(query.toLowerCase()));
-  async function addCrew() {
-    const r = await Swal.fire({
-      title: t('Add crew member'),
-      input: 'text',
-      showCancelButton: true,
-      confirmButtonText: t('Save'),
-      confirmButtonColor: '#242625',
-    });
-    if (!r.isConfirmed || !r.value?.trim()) return;
-    try {
-      const c = await api('/records/crew', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: r.value,
-          serial: Math.max(0, ...data!.entities.crew.map((c) => c.serial)) + 1,
-          isCaptain: false,
-          active: true,
-        }),
-      });
-      await refresh();
-      setMembers((v) => ({ ...v, [c.id]: uniform || '0' }));
-    } catch (e: any) {
-      await failure(e.message);
-    }
-  }
-  return (
-    <RecordModal title={existing ? 'Edit wages' : 'Add wages'} onClose={onClose} busy={busy}>
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (busy) return;
-          setBusy(true);
-          try {
-            if (!(await confirmAction(t('Save changes?')))) return;
-            await api(`/crew/wages${existing ? `/${existing.id}` : ''}`, {
-              method: existing ? 'PUT' : 'POST',
-              body: JSON.stringify({
-                date,
-                notes,
-                version: existing?.version,
-                members: Object.entries(members).map(([crewId, amount]) => ({ crewId, amount })),
-              }),
-            });
-            await refresh();
-            onClose();
-            await success(t('Saved successfully'));
-          } catch (e: any) {
-            await failure(e.message);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <div className="form-grid">
-          <Field label="Date">
-            <input
-              type="date"
-              required
-              disabled={!!existing && existing.members.some((m: any) => paid(m.crewId))}
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </Field>
-          <div>
-            <Field label="Common wage">
-              <input
-                type="number"
-                inputMode="decimal"
-                min="0.01"
-                step="0.01"
-                value={uniform}
-                onChange={(e) => setUniform(e.target.value)}
-              />
-            </Field>
-            <button
-              className="text-button"
-              type="button"
-              onClick={() =>
-                setMembers((v) =>
-                  Object.fromEntries(
-                    Object.entries(v).map(([id, amount]) => [
-                      id,
-                      paid(id) ? amount : uniform || '0',
-                    ]),
-                  ),
-                )
-              }
-            >
-              {t('Apply to selected crew')}
-            </button>
-          </div>
-          <div className="form-wide">
-            <div className="crew-picker-top">
-              <strong>{t('Select crew')}</strong>
-              <button className="text-button" type="button" onClick={() => void addCrew()}>
-                <Plus size={14} />
-                {t('Add crew member')}
-              </button>
-            </div>
-            <div className="search-box">
-              <Search size={16} />
-              <input
-                aria-label={t('Search crew')}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t('Search crew')}
-              />
-            </div>
-            <label className="crew-check">
-              <input
-                type="checkbox"
-                checked={!!crew.length && crew.every((c) => members[c.id] !== undefined)}
-                onChange={(e) => {
-                  if (e.target.checked)
-                    setMembers((v) =>
-                      Object.fromEntries(crew.map((c) => [c.id, v[c.id] ?? (uniform || '0')])),
-                    );
-                  else
-                    setMembers((v) =>
-                      Object.fromEntries(Object.entries(v).filter(([id]) => paid(id))),
-                    );
-                }}
-              />
-              {t('Select all')}
-            </label>
-            <div className="wage-crew-list">
-              {visible.map((c) => (
-                <div className="wage-member" key={c.id}>
-                  <label className="crew-check">
-                    <input
-                      type="checkbox"
-                      disabled={paid(c.id)}
-                      checked={members[c.id] !== undefined}
-                      onChange={(e) =>
-                        setMembers((v) => {
-                          const n = { ...v };
-                          if (e.target.checked) n[c.id] = uniform || '0';
-                          else delete n[c.id];
-                          return n;
-                        })
-                      }
-                    />
-                    {c.name}
-                    {paid(c.id) && <span className="badge paid">{t('Paid')}</span>}
-                  </label>
-                  {members[c.id] !== undefined && (
-                    <input
-                      aria-label={`${t('Salary')} ${c.name}`}
-                      required
-                      type="number"
-                      inputMode="decimal"
-                      min="0.01"
-                      step="0.01"
-                      disabled={paid(c.id)}
-                      value={members[c.id]}
-                      onChange={(e) => setMembers((v) => ({ ...v, [c.id]: e.target.value }))}
-                    />
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="form-wide">
-            <Field label="Notes">
-              <textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
-            </Field>
-          </div>
-        </div>
-        <div className="wage-total">
-          {t('Total amount')}{' '}
-          <strong>
-            {inr(
-              Object.values(members)
-                .reduce((n, v) => n.plus(v || 0), new Decimal(0))
-                .toString(),
-            )}
-          </strong>
-        </div>
-        <div className="form-actions">
-          <button type="button" className="button secondary" disabled={busy} onClick={onClose}>
-            {t('Cancel')}
-          </button>
-          <button className="button" disabled={busy || !Object.keys(members).length}>
             {t('Save')}
           </button>
         </div>
