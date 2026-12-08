@@ -1,15 +1,28 @@
 'use client';
-import { useId, useRef, useState } from 'react';
+import { cloneElement, isValidElement, useId, useRef, useState } from 'react';
 import { Camera, ImagePlus, X } from 'lucide-react';
 import { useT } from '../../lib/translations';
 import { api } from '../../lib/api-client';
 import { failure } from './action-feedback';
 export function Field({ label, children }: { label: string; children: React.ReactNode }) {
   const t = useT();
+  const id = useId();
+  const control =
+    isValidElement<{ id?: string; 'aria-label'?: string }>(children) &&
+    typeof children.type === 'string' &&
+    ['input', 'select', 'textarea'].includes(children.type)
+      ? cloneElement(children, {
+          id: children.props.id || id,
+          'aria-label': children.props['aria-label'] || t(label),
+        })
+      : children;
   return (
-    <label className="field">
+    <label
+      className="field"
+      htmlFor={isValidElement<{ id?: string }>(control) ? control.props.id : undefined}
+    >
       <span>{t(label)}</span>
-      {children}
+      {control}
     </label>
   );
 }
